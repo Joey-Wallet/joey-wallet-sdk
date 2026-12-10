@@ -5,8 +5,8 @@
  *   + import { isInstalled, getAddress, sendPayment } from '@joeywallet/gemwallet-compat'
  *
  * Function names, argument shapes and the `{ type, result }` envelope match
- * `@gemwallet/api@3.8.0`. Four functions deliberately do not exist as working
- * calls — see `./unsupported.ts`.
+ * `@gemwallet/api@3.8.0`. One function, `signMessage`, deliberately does not exist
+ * as a working call — see `./unsupported.ts`.
  */
 import {
   JOEY_ERROR_CODES,
@@ -22,7 +22,10 @@ import {
   toGemNetwork,
   toGemNetworkDescription,
   toGemWebsocket,
+  toAccountSetTransaction,
   toPaymentTransaction,
+  toSetHookTransaction,
+  toSetRegularKeyTransaction,
   toTrustSetTransaction,
 } from './convert.js'
 import { envelope } from './envelope.js'
@@ -40,6 +43,12 @@ import type {
   IsInstalledResponse,
   SendPaymentRequest,
   SendPaymentResponse,
+  SetAccountRequest,
+  SetAccountResponse,
+  SetHookRequest,
+  SetHookResponse,
+  SetRegularKeyRequest,
+  SetRegularKeyResponse,
   SetTrustlineRequest,
   SetTrustlineResponse,
   SignMessageResponse,
@@ -249,25 +258,54 @@ export async function submitBulkTransactions(
   })
 }
 
-/* --------------------------------------------------------------- unsupported */
+/* ------------------------------------------------------- account control */
+
+/*
+ * The three account-control calls. Each builds the transaction and hands it to
+ * `signAndSubmitTransaction`; the wallet shows it under a critical warning that
+ * says what it does — a key that can sign for the account, a flag that changes
+ * who controls it — and signs only once the user has ticked that warning.
+ * Nothing here decides whether a change is safe: the wallet does that, on its
+ * own screen, where the user can read it.
+ */
+
+/** Builds a `SetRegularKey`, signs and submits. Omit `regularKey` to remove it. */
+export async function setRegularKey(
+  payload: SetRegularKeyRequest,
+): Promise<SetRegularKeyResponse> {
+  return await envelope(async () => {
+    const { joey, account } = await requireAccount()
+    const result = await joey.signAndSubmitTransaction({
+      tx_json: toSetRegularKeyTransaction(payload, account.address),
+    })
+    return { hash: result.hash }
+  })
+}
+
+/** Builds an `AccountSet`, signs and submits. */
+export async function setAccount(payload: SetAccountRequest): Promise<SetAccountResponse> {
+  return await envelope(async () => {
+    const { joey, account } = await requireAccount()
+    const result = await joey.signAndSubmitTransaction({
+      tx_json: toAccountSetTransaction(payload, account.address),
+    })
+    return { hash: result.hash }
+  })
+}
 
 /**
- * Not implemented. Throws {@link GemWalletUnsupportedError} synchronously.
- *
- * @see ./unsupported.ts for why.
+ * Builds a `SetHook` and asks Joey to sign and submit it. Hooks are a Xahau
+ * feature and Joey signs for the XRP Ledger only, so the wallet refuses it as
+ * an unknown transaction type; that comes back as GemWallet's error response.
  */
-export function setRegularKey(_payload?: unknown): Promise<never> {
-  return refuse('setRegularKey')
-}
-
-/** Not implemented. Throws {@link GemWalletUnsupportedError} synchronously. */
-export function setHook(_payload?: unknown): Promise<never> {
-  return refuse('setHook')
-}
-
-/** Not implemented. Throws {@link GemWalletUnsupportedError} synchronously. */
-export function setAccount(_payload?: unknown): Promise<never> {
-  return refuse('setAccount')
+export async function setHook(payload: SetHookRequest): Promise<SetHookResponse> {
+  return await envelope(async () => {
+    const { joey, account } = await requireAccount()
+    const result = await joey.signAndSubmitTransaction({
+      tx_json: toSetHookTransaction(payload, account.address),
+    })
+    return { hash: result.hash }
+  })
 }
 
 /* -------------------------------------------------------------------- events */
@@ -385,7 +423,10 @@ export { envelope, rejected, response } from './envelope.js'
 export {
   toGemNetwork,
   toGemWebsocket,
+  toAccountSetTransaction,
   toPaymentTransaction,
+  toSetHookTransaction,
+  toSetRegularKeyTransaction,
   toTrustSetTransaction,
   toXrplMemos,
   toXrplSigners,

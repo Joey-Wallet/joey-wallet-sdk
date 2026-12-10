@@ -189,20 +189,20 @@ export const MAX_BULK_TRANSACTIONS = 32
  * `signTransactionBulk` hand `tx_json` to the provider unread. Emptying it
  * removed an advertisement, not an enforcement point.
  *
- * The wallet keeps its own rules and applies them at approval time, at every
- * nesting level — including inside an XLS-56 `Batch`, whose inner transactions
- * are each rendered and judged like a top-level one. At the time of writing it
- * still refuses `SetRegularKey`, `SignerListSet`, `DelegateSet` (XLS-75),
- * `AccountDelete` and `SetHook` — each of which hands over or destroys the
- * account itself. `Batch` is no longer refused by a wallet that advertises the
- * `batch` capability (see {@link JOEY_CAPABILITIES}). It also refuses an `AccountSet`
- * that sets or clears a control-changing flag (`asfDisableMaster`,
- * `asfRequireAuth`, `asfNoFreeze` and that family), and the pseudo-transactions
- * `EnableAmendment`, `SetFee` and `UNLModify`, which no account signs.
+ * Account-control transactions — `SetRegularKey`, `SignerListSet`,
+ * `DelegateSet` (XLS-75), `AccountDelete`, and an `AccountSet` that
+ * changes a control flag (`asfDisableMaster`, `asfNoFreeze` and that family) —
+ * are no longer refused. The wallet shows each one, at every nesting level and
+ * inside an XLS-56 `Batch`, under a critical warning naming what it does, and
+ * signs only once the user has ticked it. Declining comes back as `4001`.
  *
- * So a dapp can no longer check this constant to find out what will be
- * rejected. Expect those refusals to arrive as a `4100` from the approval
- * queue, and handle them there.
+ * What the wallet still refuses whatever the user does, as a `4100` or a
+ * `-32602`: `SetHook`, a Xahau type its XRP Ledger codec does not know; the
+ * pseudo-transactions `EnableAmendment`, `SetFee` and
+ * `UNLModify`, which no account signs; a `DelegateSet` whose `Authorize` is
+ * missing; a transaction numbered ahead of the account with no expiry in
+ * reach; and the field rules (a site-chosen `Fee` above the ceiling,
+ * `NetworkID`, X-addresses, integer fields spelled as strings).
  *
  * @deprecated Empty, and no longer a description of wallet behaviour. Do not
  * treat a passing check against it as permission to sign.

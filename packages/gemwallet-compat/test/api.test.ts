@@ -2,6 +2,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 
 import {
   GemWalletUnsupportedError,
+  UNSUPPORTED_METHODS,
   getAddress,
   getNetwork,
   getPublicKey,
@@ -319,37 +320,83 @@ describe('submitBulkTransactions', () => {
   })
 })
 
-describe('the methods Joey refuses to expose', () => {
-  it.each([
-    ['setRegularKey', setRegularKey],
-    ['setHook', setHook],
-    ['setAccount', setAccount],
-  ])('%s throws synchronously', (name, fn) => {
-    expect(() => (fn as () => unknown)()).toThrow(GemWalletUnsupportedError)
-    try {
-      ;(fn as () => unknown)()
-    } catch (error) {
-      expect((error as GemWalletUnsupportedError).method).toBe(name)
-      expect((error as GemWalletUnsupportedError).code).toBe(4200)
-      // The message must say what to do instead, not just "unsupported".
-      expect((error as Error).message).toContain('Joey Wallet UI')
-    }
+describe('account-control methods', () => {
+  const OTHER = 'rPT1Sjq2YGrBMTttX4GZHjKu9dyfzbpAYe'
+
+  beforeEach(() => {
+    provider.respond('signAndSubmitTransaction', () => ({
+      tx_json: {},
+      tx_blob: '12000',
+      hash: 'HASH',
+    }))
   })
 
-  it('signMessage explains that signIn is the replacement', () => {
+  it('setRegularKey builds a SetRegularKey and submits it', async () => {
+    await expect(setRegularKey({ regularKey: OTHER, fee: '12' })).resolves.toEqual({
+      type: 'response',
+      result: { hash: 'HASH' },
+    })
+    expect(provider.lastCall()).toEqual({
+      method: 'signAndSubmitTransaction',
+      params: {
+        tx_json: { TransactionType: 'SetRegularKey', Account: ADDRESS, Fee: '12', RegularKey: OTHER },
+      },
+    })
+  })
+
+  it('setRegularKey with no key asks to remove it, rather than inventing one', async () => {
+    await setRegularKey({})
+    expect(provider.lastCall()?.params).toEqual({
+      tx_json: { TransactionType: 'SetRegularKey', Account: ADDRESS },
+    })
+  })
+
+  it('setAccount maps GemWallet fields to AccountSet', async () => {
+    await expect(
+      setAccount({ setFlag: 10, NFTokenMinter: OTHER, domain: '6A6F6579', transferRate: 1_005_000_000 }),
+    ).resolves.toEqual({ type: 'response', result: { hash: 'HASH' } })
+    expect(provider.lastCall()?.params).toEqual({
+      tx_json: {
+        TransactionType: 'AccountSet',
+        Account: ADDRESS,
+        SetFlag: 10,
+        Domain: '6A6F6579',
+        NFTokenMinter: OTHER,
+        TransferRate: 1_005_000_000,
+      },
+    })
+  })
+
+  it('setHook passes the Hooks array through untouched', async () => {
+    const hooks = [{ Hook: { CreateCode: 'AB', HookOn: '00', HookApiVersion: 0 } }]
+    await setHook({ hooks })
+    expect(provider.lastCall()?.params).toEqual({
+      tx_json: { TransactionType: 'SetHook', Account: ADDRESS, Hooks: hooks },
+    })
+  })
+
+  it('reports the user declining the warning as a GemWallet reject', async () => {
+    provider.respond('signAndSubmitTransaction', () => {
+      throw { code: 4001, message: 'The user rejected the request.' }
+    })
+    await expect(setRegularKey({ regularKey: OTHER })).resolves.toEqual({ type: 'reject' })
+  })
+})
+
+describe('signMessage', () => {
+  it('is the one method left unimplemented', () => {
+    expect([...UNSUPPORTED_METHODS]).toEqual(['signMessage'])
+  })
+
+  it('explains that signIn is the replacement', () => {
     expect(() => signMessage('hello')).toThrow(GemWalletUnsupportedError)
     try {
       signMessage('hello')
     } catch (error) {
       expect((error as GemWalletUnsupportedError).method).toBe('signMessage')
+      expect((error as GemWalletUnsupportedError).code).toBe(4200)
       expect((error as Error).message).toContain('signIn()')
     }
-  })
-
-  it('rejects when awaited, so a call site that ignores the sync throw still fails', async () => {
-    await expect((async () => setRegularKey())()).rejects.toBeInstanceOf(
-      GemWalletUnsupportedError,
-    )
   })
 })
 

@@ -29,6 +29,9 @@ branches and your existing `try`/`catch` blocks.
 | `getNetwork()` | `{ type, result: { chain, network, websocket } }` where `chain` is always `'XRPL'` and `network` is `Mainnet` / `Testnet` / `Devnet`. |
 | `sendPayment(payload)` | Builds a `Payment`, signs and submits. `{ type, result: { hash } }` |
 | `setTrustline(payload)` | Builds a `TrustSet`, signs and submits. `{ type, result: { hash } }` |
+| `setRegularKey(payload)` | Builds a `SetRegularKey`, signs and submits. Omit `regularKey` to remove the key. `{ type, result: { hash } }` |
+| `setAccount(payload)` | Builds an `AccountSet`, signs and submits. `{ type, result: { hash } }` |
+| `setHook(payload)` | Builds a `SetHook` and asks Joey to sign and submit it. Hooks are a Xahau feature and Joey signs for the XRP Ledger only, so the wallet answers with an error (`-32602`, unknown transaction type) and no dialog. Present so the call returns an error response instead of throwing. |
 | `signTransaction({ transaction })` | `{ type, result: { signature } }` — `signature` is the signed blob, as in GemWallet. |
 | `submitTransaction({ transaction })` | `{ type, result: { hash } }` |
 | `submitBulkTransactions({ transactions })` | `{ type, result: { transactions: [{ id?, accepted, hash? }] } }` |
@@ -58,41 +61,18 @@ signing.
 
 ## What is deliberately **not** implemented
 
-`setRegularKey()`, `setHook()`, `setAccount()` and `signMessage()` throw
-`GemWalletUnsupportedError` (code `4200`) **synchronously**, so you find out at
-the first call in development rather than shipping a dead code path.
+`signMessage()` throws `GemWalletUnsupportedError` (code `4200`)
+**synchronously**, so you find out at the first call in development rather than
+shipping a dead code path.
 
-### The three account-control transactions
+### The account-control calls are implemented
 
-- **`SetRegularKey`** assigns an alternate signing key. Combined with
-  `AccountSet asfDisableMaster` it hands the holder permanent, unrevokable
-  control of the account — and the balance looks untouched while it drains over
-  later ledgers.
-- **`SetHook`** installs code that runs on every future transaction for the
-  account.
-- **`AccountSet`** can disable the master key, set an NFT minter, or change the
-  transfer rate.
-
-No approval dialog makes these safe, because the user cannot evaluate the
-consequence from the transaction JSON. Joey supports them from its own UI,
-behind a typed confirmation and step-up authentication, and the extension
-hard-rejects `SetRegularKey`, `SignerListSet` and `AccountDelete` at the
-deserialisation layer for any dapp-originated request — so routing one through
-`signTransaction()` or `submitTransaction()` by hand does not work either.
-
-```ts
-import { GemWalletUnsupportedError, setRegularKey } from '@joeywallet/gemwallet-compat'
-
-try {
-  await setRegularKey({ regularKey: 'r…' })
-} catch (error) {
-  if (error instanceof GemWalletUnsupportedError) {
-    // error.method  -> 'setRegularKey'
-    // error.code    -> 4200
-    showMessage('Change your account keys from the Joey Wallet extension.')
-  }
-}
-```
+`setRegularKey()` and `setAccount()` used to throw here. They now work.
+(`setHook()` no longer throws either, but see the table above.) Joey shows each one under a critical warning that says what it does, such
+as a key that can sign for the account or a flag that changes who controls it.
+The approve button stays disabled until the user ticks that warning, so expect
+more `{ type: 'reject' }` answers than for a payment, and explain in your own UI
+why you are asking.
 
 ### `signMessage`
 
