@@ -34,10 +34,21 @@ Issues in the **wallet extension itself** — key storage, the approval screens,
 transaction risk analysis — are not in this repository. Report those to the
 same address; they will be routed.
 
+## Account-control transactions
+
+A dapp may ask the wallet to sign `SetRegularKey`, `SignerListSet`,
+`DelegateSet`, `AccountDelete`, or an `AccountSet` that changes a control flag.
+The extension shows each one under a critical warning the user must tick, and
+checks that tick again in its background before it signs. A way to get one of
+these signed **without** the user ticking its warning is a vulnerability: report
+it.
+
 ## What is deliberately refused
 
-The SDK cannot ask the wallet to sign `SetRegularKey`, `SignerListSet`,
-`AccountDelete`, `AccountSet`, or `DelegateSet` on a dapp's behalf. The
-extension rejects these at deserialisation, so a hand-rolled request carrying
-one fails regardless of what the SDK sends. This is by design and is not a bug
-report — see `packages/gemwallet-compat/src/unsupported.ts` for the reasoning.
+The wallet refuses, whatever the user does: pseudo-transactions
+(`EnableAmendment`, `SetFee`, `UNLModify`), `SetHook` (not an XRP Ledger type),
+a `DelegateSet` with no `Authorize`, a future-numbered signature with no expiry,
+an empty-string account field, and the field rules (fee ceiling, `NetworkID`,
+X-addresses). `signMessage` does not exist at all: see
+`packages/gemwallet-compat/src/unsupported.ts`. These are by design and are not
+bug reports.

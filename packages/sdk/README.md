@@ -869,6 +869,16 @@ shown:
   submit it whenever the account reaches that number.
 - **Field rules.** A `Fee` you chose above the wallet's ceiling, any
   `NetworkID`, an X-address anywhere, and integer fields spelled as strings.
+- **An empty account field.** `RegularKey: ""`, `Destination: ""` and any other
+  account field sent as an empty string. The XRPL codec encodes `""` as the
+  all-zero account (`rrrrrrrrrrrrrrrrrrrrrhoLvTp`), which is not what an empty
+  value looks like on a review screen. To mean "none", leave the field out (a
+  `SetRegularKey` with no `RegularKey` removes the key). To blackhole an
+  account on purpose, write the address out in full.
+
+Extension versions released before account-control support refuse every type in
+the table above with `4100`. Treat a `4100` on one of them as "this wallet
+version cannot do this" rather than as a user decision.
 
 `JOEY_DAPP_FORBIDDEN_TRANSACTION_TYPES` is still exported, still **empty**, and
 deprecated: it never was a gate, and no SDK method reads it.
