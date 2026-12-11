@@ -4,7 +4,10 @@ import {
   toGemNetwork,
   toGemNetworkDescription,
   toGemWebsocket,
+  toAccountSetTransaction,
   toPaymentTransaction,
+  toSetHookTransaction,
+  toSetRegularKeyTransaction,
   toTrustSetTransaction,
   toXrplCommonFields,
   toXrplMemos,
@@ -193,5 +196,55 @@ describe('network naming', () => {
       expect(toGemWebsocket(network).startsWith('wss://')).toBe(true)
       expect(toGemNetworkDescription(network).length).toBeGreaterThan(0)
     }
+  })
+})
+
+describe('account-control builders', () => {
+  const OTHER = 'rPT1Sjq2YGrBMTttX4GZHjKu9dyfzbpAYe'
+
+  it('omits RegularKey when none is given, which removes the key on the ledger', () => {
+    expect(toSetRegularKeyTransaction({})).toEqual({ TransactionType: 'SetRegularKey' })
+    // `""` would encode as the all-zero blackhole account, not as a removal.
+    expect(toSetRegularKeyTransaction({ regularKey: '' })).toEqual({ TransactionType: 'SetRegularKey' })
+    expect(toSetRegularKeyTransaction({ regularKey: OTHER }, 'rA')).toEqual({
+      TransactionType: 'SetRegularKey',
+      Account: 'rA',
+      RegularKey: OTHER,
+    })
+  })
+
+  it('maps every AccountSet field and drops the ones not set', () => {
+    expect(
+      toAccountSetTransaction({
+        flags: 0,
+        clearFlag: 1,
+        setFlag: 8,
+        domain: 'AB',
+        emailHash: 'CD',
+        messageKey: 'EF',
+        NFTokenMinter: OTHER,
+        transferRate: 0,
+        tickSize: 5,
+        fee: '10',
+      }),
+    ).toEqual({
+      TransactionType: 'AccountSet',
+      Fee: '10',
+      Flags: 0,
+      ClearFlag: 1,
+      SetFlag: 8,
+      Domain: 'AB',
+      EmailHash: 'CD',
+      MessageKey: 'EF',
+      NFTokenMinter: OTHER,
+      TransferRate: 0,
+      TickSize: 5,
+    })
+    expect(toAccountSetTransaction({ setFlag: 5 })).toEqual({ TransactionType: 'AccountSet', SetFlag: 5 })
+  })
+
+  it('carries Hooks as given', () => {
+    const hooks = [{ Hook: { HookNamespace: '00' } }]
+    expect(toSetHookTransaction({ hooks }).Hooks).toBe(hooks)
   })
 })

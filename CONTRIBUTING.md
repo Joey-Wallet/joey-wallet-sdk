@@ -70,17 +70,21 @@ somewhere userland can contain them.
 - `signMessage`, or anything else that signs an arbitrary string. A bare
   signature carries no domain, nonce or timestamp, so it is replayable against
   another site. `signIn()` signs a CAIP-122 message bound to the origin.
-- Dapp-facing support for `SetRegularKey`, `SignerListSet`, `AccountDelete`,
-  `AccountSet` or `DelegateSet`. These hand a website standing or irreversible
-  control of an account, and no approval dialog makes that safe, because the
-  user cannot evaluate the consequence from transaction JSON. See
-  `packages/gemwallet-compat/src/unsupported.ts`.
+- A helper that makes an account-control transaction (`SetRegularKey`,
+  `SignerListSet`, `DelegateSet`, `AccountDelete`, a control-changing
+  `AccountSet`) look routine: one that hides the transaction type, pre-fills
+  the key or delegate, or bundles it unannounced with something else. The
+  wallet signs these only behind a critical warning the user must tick, and a
+  wrapper here must not blur what that warning describes. A thin builder that
+  maps fields one to one, as `setRegularKey()` and `setAccount()` in
+  `gemwallet-compat` do, is fine.
 - Anything that lets an XLS-56 `Batch` reach a signature without every inner
   transaction having been rendered and policed. `Batch` is supported (the
   `batch` capability) on exactly that condition: the wallet renders each inner
   transaction on its own card and holds it to the same rules as a top-level
-  transaction, recursively — so `SetRegularKey` and the rest are refused inside
-  a batch as they are outside one, whoever's inner transaction it is. A
+  transaction, recursively — so `SetRegularKey` and the rest get the same
+  critical warning inside a batch as outside one, whoever's inner transaction
+  it is. A
   co-signed batch is signed as given (`autofill: false`) after its
   `BatchSigners` are verified, and its result reports the inner transactions'
   outcome, never the outer result alone. Do not add a helper that builds,

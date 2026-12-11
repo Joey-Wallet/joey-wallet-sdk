@@ -20,6 +20,9 @@ import type {
   Memo as GemMemo,
   Network,
   SendPaymentRequest,
+  SetAccountRequest,
+  SetHookRequest,
+  SetRegularKeyRequest,
   SetTrustlineRequest,
   Signer as GemSigner,
 } from './types.js'
@@ -130,6 +133,68 @@ export function toTrustSetTransaction(
       QualityOut: request.qualityOut,
       Flags: request.flags,
     }),
+  } as AnyTransaction
+}
+
+/**
+ * GemWallet's `setRegularKey` payload as an XRPL `SetRegularKey`.
+ *
+ * An absent or empty `regularKey` is carried as an absent `RegularKey`, which
+ * is how the ledger spells "remove the regular key" — not defaulted to
+ * anything, and never sent as `""`, which the codec reads as a blackhole key.
+ */
+export function toSetRegularKeyTransaction(
+  request: SetRegularKeyRequest,
+  account?: string,
+): AnyTransaction {
+  return {
+    TransactionType: 'SetRegularKey',
+    ...(account === undefined ? {} : { Account: account }),
+    ...toXrplCommonFields(request),
+    // An empty string means "no key" to a GemWallet dapp, but the codec would
+    // encode it as the all-zero blackhole account. Omitted instead.
+    ...defined({ RegularKey: request.regularKey === '' ? undefined : request.regularKey }),
+  } as AnyTransaction
+}
+
+/** GemWallet's `setAccount` payload as an XRPL `AccountSet`. */
+export function toAccountSetTransaction(
+  request: SetAccountRequest,
+  account?: string,
+): AnyTransaction {
+  return {
+    TransactionType: 'AccountSet',
+    ...(account === undefined ? {} : { Account: account }),
+    ...toXrplCommonFields(request),
+    ...defined({
+      Flags: request.flags,
+      ClearFlag: request.clearFlag,
+      SetFlag: request.setFlag,
+      Domain: request.domain,
+      EmailHash: request.emailHash,
+      MessageKey: request.messageKey,
+      NFTokenMinter: request.NFTokenMinter,
+      TransferRate: request.transferRate,
+      TickSize: request.tickSize,
+    }),
+  } as AnyTransaction
+}
+
+/**
+ * GemWallet's `setHook` payload as a `SetHook`. The `Hooks` array is passed
+ * through as given; GemWallet does not translate it either.
+ *
+ * Hooks exist on Xahau, not on the XRP Ledger, and Joey signs for the XRP
+ * Ledger only: its codec has no `SetHook`, so the wallet refuses the request
+ * as an unknown transaction type. It is implemented so a GemWallet dapp gets
+ * an error response rather than a synchronous throw.
+ */
+export function toSetHookTransaction(request: SetHookRequest, account?: string): AnyTransaction {
+  return {
+    TransactionType: 'SetHook',
+    ...(account === undefined ? {} : { Account: account }),
+    ...toXrplCommonFields(request),
+    Hooks: request.hooks,
   } as AnyTransaction
 }
 

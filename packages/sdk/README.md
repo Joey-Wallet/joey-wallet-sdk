@@ -373,8 +373,8 @@ A wallet that advertises the `batch` capability signs an XLS-56 `Batch` for a
 website: one outer transaction carrying two to eight inner transactions that the
 ledger applies together. The approval screen renders **every** inner
 transaction on its own card, and holds each one to the same rules as a
-top-level transaction — an account-control type is refused inside a batch
-exactly as it is outside one.
+top-level transaction — an account-control type inside a batch gets the same
+critical warning, and the same required acknowledgement, as it does outside one.
 
 Ask first. An older extension refuses every `Batch` with `4100`:
 
@@ -832,53 +832,57 @@ a one-line import change.
 | `xrpl:1` | Testnet | 1           |
 | `xrpl:2` | Devnet  | 2           |
 
-### Transactions Joey will not sign for a dapp
+### Account-control transactions
 
-`JOEY_DAPP_FORBIDDEN_TRANSACTION_TYPES` is now **empty**, and no longer tells
-you what will be rejected:
+A dapp may ask Joey to sign account-control transactions:
 
-```ts
-import { JOEY_DAPP_FORBIDDEN_TRANSACTION_TYPES } from '@joeywallet/wallet-sdk'
-// readonly string[] — []
-```
+| Type | What the user is warned about |
+| ---- | ----------------------------- |
+| `SetRegularKey` | The key named gets permanent power to sign for the account. With no `RegularKey` it removes the key, and is shown as such. |
+| `SignerListSet` | Who may sign for the account, with the signer count and quorum. Every signer and weight is listed. `SignerQuorum: 0` deletes the list. |
+| `DelegateSet` | The account named may send transactions that run as this one; each permission is listed. An empty `Permissions` revokes, and is shown as such. |
+| `AccountDelete` | The account is deleted and its XRP sent to the destination. Irreversible. |
+| `AccountSet` with a control flag | `asfDisableMaster`, `asfNoFreeze`, `asfGlobalFreeze`, `asfAllowTrustLineClawback`, `asfRequireAuth`, `asfDepositAuth`, `asfDisallowXRP`, an `NFTokenMinter` — named on the screen; some are one-way. |
 
-It was always a published mirror rather than a gate: no SDK method reads it, and
-`signTransaction`, `signTransactionFor` and `signTransactionBulk` hand your
-`tx_json` to the provider unread. Emptying it removed the advance notice, not an
-enforcement point. **A passing check against this constant is not permission to
-sign.**
+Each one is shown under a **critical** warning with a checkbox the user must
+tick before the approve button enables, and the wallet checks that tick again
+before it signs. This applies at every nesting level, inside an XLS-56 `Batch`
+included. If the user declines you get `4001`, as for any other request.
 
-The wallet keeps its own rules and applies them at approval time, at every
-nesting level — including each inner transaction of an XLS-56 `Batch`, whoever's
-it is. At the time of writing it still refuses:
+Expect real users to decline more often. Say in your own UI, before the call,
+why you are asking for authority over their account.
 
-| Type | Why |
-| ---- | --- |
-| `SetRegularKey` | Grants permanent signing authority over the account. |
-| `SignerListSet` | The same, by multisign. |
-| `DelegateSet` | The same again (XLS-75). With `Payment` in its `Permissions`, a standing licence to drain every balance. |
-| `AccountDelete` | Irreversible. |
-| `SetHook` | Installs code that runs on every future transaction. |
+### What Joey still refuses
 
-Plus two rules that were never expressible as a type name:
+These come back as `4100` (or `-32602` for a malformed field), and no dialog is
+shown:
 
-- **`AccountSet` is conditionally refused.** It is permitted for routine flags
-  (`asfDefaultRipple` and the rest) and refused when it sets or clears one that
-  changes who controls the account — `asfDisableMaster`, `asfRequireAuth`,
-  `asfNoFreeze`, `asfDisallowXRP` and that family. A `SetRegularKey` plus a
-  disable-master `AccountSet` is permanent, unrevokable takeover.
-- **Pseudo-transactions are refused.** `EnableAmendment`, `SetFee` and
-  `UNLModify` are written into a ledger by consensus; no account signs one, and
-  `rippled` rejects one submitted over the network.
+- **`SetHook`.** Hooks are a Xahau feature; the XRP Ledger codec Joey signs
+  with has no such type, so it is refused as unknown (`-32602`).
+- **Pseudo-transactions.** `EnableAmendment`, `SetFee` and `UNLModify` are
+  written into a ledger by consensus. No account signs one, and `rippled`
+  rejects one submitted over the network.
+- **A `DelegateSet` with no `Authorize`.** A grant of standing authority to no
+  named account cannot be shown to anyone.
+- **A signature with no end.** A transaction numbered ahead of the account
+  (`autofill: false`) with no `LastLedgerSequence` in reach. You could hold it and
+  submit it whenever the account reaches that number.
+- **Field rules.** A `Fee` you chose above the wallet's ceiling, any
+  `NetworkID`, an X-address anywhere, and integer fields spelled as strings.
+- **An empty account field.** `RegularKey: ""`, `Destination: ""` and any other
+  account field sent as an empty string. The XRPL codec encodes `""` as the
+  all-zero account (`rrrrrrrrrrrrrrrrrrrrrhoLvTp`), which is not what an empty
+  value looks like on a review screen. To mean "none", leave the field out (a
+  `SetRegularKey` with no `RegularKey` removes the key). To blackhole an
+  account on purpose, write the address out in full.
 
-None of these is distinguishable from an ordinary transaction in a confirmation
-dialog someone is skimming, which is why the wallet refuses them rather than
-surfacing them for approval. Users perform them from the Joey UI, where the
-wording can be as blunt as it needs to be.
+Extension versions released before account-control support refuse every type in
+the table above with `4100`. Treat a `4100` on one of them as "this wallet
+version cannot do this" rather than as a user decision.
 
-Because the constant no longer lists them, expect these to arrive as a `4100`
-from the approval queue and handle them there.
+`JOEY_DAPP_FORBIDDEN_TRANSACTION_TYPES` is still exported, still **empty**, and
+deprecated: it never was a gate, and no SDK method reads it.
 
-`Batch` itself is no longer on the list. A wallet that advertises the `batch`
+`Batch` itself is not refused either. A wallet that advertises the `batch`
 capability signs one, under the rules in [XLS-56 Batch](#xls-56-batch); an older
 one refuses it with `4100`.

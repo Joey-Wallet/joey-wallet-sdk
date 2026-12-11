@@ -77,6 +77,38 @@ export interface SetTrustlineRequest extends BaseTransactionRequest {
   flags?: TrustSetFlags
 }
 
+export interface SetRegularKeyRequest extends BaseTransactionRequest {
+  /** The new regular key, as a classic address. Omit to remove the regular key. */
+  regularKey?: string
+}
+
+export type SetAccountFlags = number | object
+
+export interface SetAccountRequest extends BaseTransactionRequest {
+  flags?: SetAccountFlags
+  clearFlag?: number
+  domain?: string
+  emailHash?: string
+  messageKey?: string
+  /** GemWallet spells this one in XRPL's casing. */
+  NFTokenMinter?: string
+  setFlag?: number
+  transferRate?: number
+  tickSize?: number
+}
+
+/**
+ * One `Hooks` entry, already in XRPL's shape — GemWallet passes these through
+ * untranslated, and so does this package.
+ */
+export interface HookEntry {
+  Hook: Record<string, unknown>
+}
+
+export interface SetHookRequest extends BaseTransactionRequest {
+  hooks: HookEntry[]
+}
+
 /**
  * GemWallet types this as xrpl.js's `SubmittableTransaction`. Restated as the
  * SDK's structural constraint so this package stays free of xrpl.js, and left
@@ -131,6 +163,12 @@ export interface SignMessageResponse extends BaseResponse<{ signedMessage: strin
 export interface SendPaymentResponse extends BaseResponse<{ hash: string }> {}
 
 export interface SetTrustlineResponse extends BaseResponse<{ hash: string }> {}
+
+export interface SetRegularKeyResponse extends BaseResponse<{ hash: string }> {}
+
+export interface SetAccountResponse extends BaseResponse<{ hash: string }> {}
+
+export interface SetHookResponse extends BaseResponse<{ hash: string }> {}
 
 export interface SignTransactionResponse
   extends BaseResponse<{ signature: string | null | undefined }> {}
