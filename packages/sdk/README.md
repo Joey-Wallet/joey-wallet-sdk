@@ -427,10 +427,19 @@ What the wallet holds you to, and why:
   stale or foreign one is refused before the user is asked (`-32602`, naming
   the account) rather than signed into something the network will reject after
   the fee is spent.
-- **Every other account that owns an inner transaction has a `BatchSigners`
-  entry**, and every entry belongs to such an account — not to the outer
-  account, and not twice. A multi-signed `BatchSigner` is refused: the wallet
+- **Every other account that authorises an inner transaction has a
+  `BatchSigners` entry**, and every entry belongs to such an account — not to
+  the outer account, and not twice. An inner transaction is authorised by its
+  `Account`, or by its `Delegate` (XLS-75) when it carries one, exactly as the
+  network reads it. A multi-signed `BatchSigner` is refused: the wallet
   cannot verify it.
+- **Delegated inner transactions.** An inner transaction on another account
+  whose `Delegate` is the user's own account needs no `BatchSigner`: the
+  user's signature is its authority, and the approval screen says so under a
+  warning the user must tick. One whose `Delegate` is a third account needs
+  that account's `BatchSigner` (not the owner's). A `Delegate` equal to the
+  transaction's own `Account` is refused. Older extensions refuse every
+  `Delegate` on an inner transaction (`-32602`).
 - **Inner transactions:** `Fee: "0"`, empty `SigningPubKey`, no signature,
   `tfInnerBatchTxn`, no nested `Batch`. The user's own inner transactions take
   the outer `Sequence` + 1, + 2, … in order and carry no `LastLedgerSequence`.
