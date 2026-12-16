@@ -195,6 +195,13 @@ export interface BatchSigner {
  */
 export interface BatchInnerTransaction extends AnyTransaction {
   Account: string
+  /**
+   * XLS-75: the account whose delegated authority this inner transaction runs
+   * under. The network then asks a `BatchSigner` of the delegate rather than
+   * of `Account`, and none when the delegate is the batch's own account; Joey
+   * holds a batch to the same rule. Never `Account` itself.
+   */
+  Delegate?: string
   Fee: '0'
   SigningPubKey: ''
   Flags: number
@@ -208,7 +215,10 @@ export interface BatchInnerTransaction extends AnyTransaction {
  * held to the same rules as a top-level one — an account-control type inside a
  * batch is refused exactly as it is outside one, whoever's it is. Inner
  * transactions belonging to other accounts are allowed when each of those
- * accounts has signed through `BatchSigners`; Joey verifies every such
+ * accounts has signed through `BatchSigners` — or, for one carrying a
+ * `Delegate`, when its delegate has, or the delegate is the signing account
+ * itself (the user acting under a delegation, which the user acknowledges on
+ * the approval screen); Joey verifies every such
  * signature (and that its key is the account's) before the user's key is
  * used, and refuses a batch whose co-signatures do not match it. Joey never
  * produces a `BatchSigner` itself.
