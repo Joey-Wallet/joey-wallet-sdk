@@ -1,5 +1,12 @@
 # @joeywallet/gemwallet-compat
 
+## 0.6.1
+
+### Patch Changes
+
+- Updated dependencies [cb147ab]
+  - @joeywallet/wallet-sdk@0.6.1
+
 ## 0.6.0
 
 ### Minor Changes
