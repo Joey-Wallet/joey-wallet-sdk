@@ -1,5 +1,11 @@
 # @joeywallet/wallet-sdk
 
+## 0.6.1
+
+### Patch Changes
+
+- cb147ab: `BatchInnerTransaction` gains an optional `Delegate` field, and the documentation of co-signed batches now says what Joey accepts: an inner transaction carrying an XLS-75 `Delegate` is authorised by its delegate, so it needs that account's `BatchSigner` — or none when the delegate is the signing account itself.
+
 ## 0.6.0
 
 ### Minor Changes
