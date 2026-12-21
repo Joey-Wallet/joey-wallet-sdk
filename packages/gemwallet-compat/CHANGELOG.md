@@ -1,5 +1,13 @@
 # @joeywallet/gemwallet-compat
 
+## 0.6.2
+
+### Patch Changes
+
+- 0ce6d98: Build and test tooling moves past CVE-2026-140097: vitest 3.2.7 on vite 6.4.6. No change to the published API or runtime code.
+- Updated dependencies [0ce6d98]
+  - @joeywallet/wallet-sdk@0.6.2
+
 ## 0.6.1
 
 ### Patch Changes
